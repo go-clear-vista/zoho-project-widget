@@ -895,7 +895,52 @@ function renderSalesOrders() {
   }
 
   els.soSection.appendChild(row);
+  renderExistingProjectsNotice();
   renderDocumentPreview();
+}
+
+// Projects already created for the selected Sales Order, one per line in the Quote's
+// Linked_Projects field ("KEY | Name | URL"). Creating another is allowed; the new
+// project's name gets the Room Name (or a number) added so names stay unique.
+function linkedProjectsForQuote(quote) {
+  const raw = normalize(quote?.[cfg.quoteLinkedProjectsField || "Linked_Projects"]);
+  if (!raw) return [];
+  return raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+    const parts = line.split(" | ");
+    return { key: parts[0] || "", name: parts[1] || line, url: parts[2] || "" };
+  });
+}
+
+function renderExistingProjectsNotice() {
+  const selectedQuote = state.eligibleQuotes.find(q => q.id === state.selectedQuoteId);
+  const projects = linkedProjectsForQuote(selectedQuote);
+  if (!selectedQuote || projects.length === 0) return;
+
+  const notice = document.createElement("div");
+  notice.className = "message warning";
+  const so = normalize(selectedQuote[cfg.quoteSoNumberField]);
+  const intro = document.createElement("p");
+  intro.textContent = `SO ${so} already has ${projects.length} project${projects.length === 1 ? "" : "s"}. Creating another adds a separate project for this Sales Order (its name gets the Room Name added).`;
+  notice.appendChild(intro);
+
+  const list = document.createElement("ul");
+  projects.forEach(project => {
+    const item = document.createElement("li");
+    const label = project.key ? `${project.key} – ${project.name}` : project.name;
+    if (project.url) {
+      const link = document.createElement("a");
+      link.href = project.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = label;
+      item.appendChild(link);
+    } else {
+      item.textContent = label;
+    }
+    list.appendChild(item);
+  });
+  notice.appendChild(list);
+  els.soSection.appendChild(notice);
 }
 
 function canCreateProject(options = {}) {

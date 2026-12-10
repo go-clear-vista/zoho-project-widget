@@ -402,8 +402,43 @@ try
 			primaryContactPhone = "N/A";
 		}
 		projectName = "SO - " + selectedSONumber + " " + dealName;
-		projectParams = Map();
-		projectParams.put("name",projectName);
+
+	// One Sales Order can have several projects. The Quote's Linked_Projects field lists the
+	// projects already created for this SO (one per line). A second project gets the Room
+	// Name added; if that is blank or already used, a number (2), (3)...
+	existingLinkedProjects = ifnull(quote.get("Linked_Projects"),"").toString().trim();
+	existingProjectCount = 0;
+	if(existingLinkedProjects != "")
+	{
+		for each  linkedLine in existingLinkedProjects.toList("\n")
+		{
+			if(linkedLine.trim() != "")
+			{
+				existingProjectCount = existingProjectCount + 1;
+			}
+		}
+	}
+	if(existingProjectCount > 0)
+	{
+		roomCandidate = "";
+		if(roomName.trim() != "")
+		{
+			roomCandidate = projectName + " - " + roomName.trim();
+		}
+		if(roomCandidate != "" && !existingLinkedProjects.toLowerCase().contains(roomCandidate.toLowerCase() + " |"))
+		{
+			projectName = roomCandidate;
+		}
+		else
+		{
+			projectName = projectName + " (" + (existingProjectCount + 1).toString() + ")";
+		}
+	}
+
+	projectParams = Map();
+	projectParams.put("name",projectName);
+	// Projects custom field "SO Number" (comma-separated when a project covers several SOs).
+	projectParams.put("so_number",selectedSONumber);
 		// Copy the full Project Template, including its task structure.
 		projectParams.put("copy_from",projectTemplateId);
 		projectParams.put("description",descriptionOfWork);
@@ -631,6 +666,197 @@ try
 		}
 	}
 	warnings = List();
+
+	// ------------------------------------------------------------
+	// LINK PROJECT <-> SALES ORDER <-> QUOTE
+	// Adds one line per project to the Books SO field "Linked Projects"
+	// (cf_linked_projects) and the CRM Quote field "Linked Projects"
+	// (Linked_Projects). Several projects on one SO each get their own line.
+	// Failures here never block project creation; they show as warnings.
+	// ------------------------------------------------------------
+	if(!applyHoursOnly)
+	{
+		linkBooksOrgId = "787402164";
+		projectUrl = "https://projects.zoho.com/portal/tvspro#dashboard/" + projectId;
+		linkLine = projectKey.toString() + " | " + projectName + " | " + projectUrl;
+
+		// Books SO ID: quote_to_books saves the SO URL (.../salesorders/<id>) in Link_to_SO.
+		linkSoId = "";
+		linkToSoText = ifnull(quote.get("Link_to_SO"),"").toString();
+		if(linkToSoText.contains("salesorders/"))
+		{
+			linkSoId = linkToSoText.getSuffix("salesorders/").replaceAll("[^0-9]","");
+		}
+		if(linkSoId == "")
+		{
+			try
+			{
+				linkSoSearch = invokeurl
+				[
+					url :"https://www.zohoapis.com/books/v3/salesorders?organization_id=" + linkBooksOrgId + "&salesorder_number=" + encodeUrl(selectedSONumber) + "&filter_by=Status.All"
+					type :GET
+					connection:"books"
+				];
+				if(linkSoSearch != null && linkSoSearch.get("salesorders") != null && linkSoSearch.get("salesorders").size() > 0)
+				{
+					linkSoId = ifnull(linkSoSearch.get("salesorders").get(0).get("salesorder_id"),"").toString();
+				}
+			}
+			catch(linkSoSearchErr)
+			{
+				linkSoId = "";
+			}
+		}
+
+		// Books SO: append this project to cf_linked_projects.
+		if(linkSoId == "")
+		{
+			warnings.add("Could not find Books SO " + selectedSONumber + ", so its Linked Projects field was not updated.");
+		}
+		else
+		{
+			try
+			{
+				linkSoResp = invokeurl
+				[
+					url :"https://www.zohoapis.com/books/v3/salesorders/" + linkSoId + "?organization_id=" + linkBooksOrgId
+					type :GET
+					connection:"books"
+				];
+				soLinkedValue = "";
+				soLinkedFieldId = "";
+				if(linkSoResp != null && linkSoResp.get("salesorder") != null)
+				{
+					for each  soCf in ifnull(linkSoResp.get("salesorder").get("custom_fields"),List())
+					{
+						if(ifnull(soCf.get("api_name"),"") == "cf_linked_projects")
+						{
+							soLinkedValue = ifnull(soCf.get("value"),"").toString().trim();
+							soLinkedFieldId = ifnull(soCf.get("customfield_id"),"").toString();
+						}
+					}
+				}
+				if(soLinkedValue.contains(projectUrl))
+				{
+					// Already listed (e.g. a retry). Nothing to add.
+				}
+				else
+				{
+					newSoLinked = linkLine;
+					if(soLinkedValue != "")
+					{
+						newSoLinked = soLinkedValue + "\n" + linkLine;
+					}
+					soCfUpdated = false;
+					// Preferred: the custom-field-only endpoint, which leaves line items and totals alone.
+					if(soLinkedFieldId != "")
+					{
+						soCfEntry = Map();
+						soCfEntry.put("customfield_id",soLinkedFieldId);
+						soCfEntry.put("value",newSoLinked);
+						soCfList = List();
+						soCfList.add(soCfEntry);
+						try
+						{
+							soCfResp = invokeurl
+							[
+								url :"https://www.zohoapis.com/books/v3/salesorder/" + linkSoId + "/customfields?organization_id=" + linkBooksOrgId
+								type :PUT
+								body:soCfList.toString()
+								headers:{"Content-Type":"application/json"}
+								connection:"books"
+							];
+							if(soCfResp != null && soCfResp.get("code") == 0)
+							{
+								soCfUpdated = true;
+							}
+						}
+						catch(soCfErr)
+						{
+							soCfUpdated = false;
+						}
+					}
+					// Fallback: update only custom_fields on the SO.
+					if(!soCfUpdated)
+					{
+						soCfMap = Map();
+						soCfMap.put("api_name","cf_linked_projects");
+						soCfMap.put("value",newSoLinked);
+						soCfPutList = List();
+						soCfPutList.add(soCfMap);
+						soPutBody = Map();
+						soPutBody.put("custom_fields",soCfPutList);
+						soPutResp = invokeurl
+						[
+							url :"https://www.zohoapis.com/books/v3/salesorders/" + linkSoId + "?organization_id=" + linkBooksOrgId
+							type :PUT
+							body:soPutBody.toString()
+							headers:{"Content-Type":"application/json"}
+							connection:"books"
+						];
+						if(soPutResp != null && soPutResp.get("code") == 0)
+						{
+							soCfUpdated = true;
+						}
+						else
+						{
+							warnings.add("Books SO " + selectedSONumber + " Linked Projects was not updated: " + ifnull(soPutResp,"").toString());
+						}
+					}
+				}
+			}
+			catch(soLinkErr)
+			{
+				warnings.add("Books SO " + selectedSONumber + " Linked Projects update failed: " + soLinkErr.toString());
+			}
+		}
+
+		// CRM Quote: append this project to Linked_Projects. Workflows are not triggered,
+		// so this edit cannot re-run "marked as won" automation on the Quote.
+		try
+		{
+			if(!existingLinkedProjects.contains(projectUrl))
+			{
+				newQuoteLinked = linkLine;
+				if(existingLinkedProjects != "")
+				{
+					newQuoteLinked = existingLinkedProjects + "\n" + linkLine;
+				}
+				quoteLinkData = Map();
+				quoteLinkData.put("id",quoteId);
+				quoteLinkData.put("Linked_Projects",newQuoteLinked);
+				quoteLinkList = List();
+				quoteLinkList.add(quoteLinkData);
+				quoteLinkBody = Map();
+				quoteLinkBody.put("data",quoteLinkList);
+				quoteLinkBody.put("trigger",List());
+				quoteLinkResp = invokeurl
+				[
+					url :"https://www.zohoapis.com/crm/v8/Quotes"
+					type :PUT
+					body:quoteLinkBody.toString()
+					headers:{"Content-Type":"application/json"}
+					connection:"zcrm"
+				];
+				quoteLinkOk = false;
+				if(quoteLinkResp != null && quoteLinkResp.get("data") != null && quoteLinkResp.get("data").size() > 0)
+				{
+					if(ifnull(quoteLinkResp.get("data").get(0).get("code"),"") == "SUCCESS")
+					{
+						quoteLinkOk = true;
+					}
+				}
+				if(!quoteLinkOk)
+				{
+					warnings.add("CRM Quote Linked Projects was not updated: " + ifnull(quoteLinkResp,"").toString());
+				}
+			}
+		}
+		catch(quoteLinkErr)
+		{
+			warnings.add("CRM Quote Linked Projects update failed: " + quoteLinkErr.toString());
+		}
+	}
 	pdfUploads = List();
 	priceSheetId = "";
 	priceSheetName = "";
