@@ -687,9 +687,9 @@ try
 		{
 			try
 			{
+				// Books ignores a salesorder_number filter, so search and require an exact SO number match.
 				linkSoSearch = invokeurl
 				[
-					// Books ignores a salesorder_number filter, so search and require an exact SO number match.
 					url :"https://www.zohoapis.com/books/v3/salesorders?organization_id=" + linkBooksOrgId + "&search_text=" + encodeUrl(selectedSONumber) + "&filter_by=Status.All"
 					type :GET
 					connection:"books"
@@ -2123,10 +2123,10 @@ try
 					{
 						try
 						{
+							// Books ignores a salesorder_number filter and returns the newest SOs, so search
+							// with search_text and accept only an exact SO number match.
 							booksList = invokeurl
 							[
-								// Books ignores a salesorder_number filter and returns the newest SOs, so search
-								// with search_text and accept only an exact SO number match.
 								url :"https://www.zohoapis.com/books/v3/salesorders?organization_id=" + booksOrgId + "&search_text=" + encodeUrl(soNum) + "&filter_by=Status.All"
 								type :GET
 								connection:"books"
