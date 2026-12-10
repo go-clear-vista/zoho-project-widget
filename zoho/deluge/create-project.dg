@@ -1,6 +1,6 @@
 string standalone.create_project(String arguments)
 {
-try 
+try
 {
 	if(arguments == null || arguments.trim() == "")
 	{
@@ -52,7 +52,7 @@ try
 			return result.toString();
 		}
 		copiedTasks = List();
-		try 
+		try
 		{
 			taskResponse = invokeurl
 			[
@@ -235,7 +235,7 @@ try
 			missing.add("SLA Level");
 		}
 		programmingHoursForValidation = 0.0;
-		try 
+		try
 		{
 			programmingHoursForValidation = programmingHoursRaw.toDecimal();
 		}
@@ -326,7 +326,7 @@ try
 		amount = 0.0;
 		installHours = 0.0;
 		programmingHours = 0.0;
-		try 
+		try
 		{
 			amount = amountRaw.toDecimal();
 		}
@@ -334,7 +334,7 @@ try
 		{
 			amount = 0.0;
 		}
-		try 
+		try
 		{
 			installHours = installHoursRaw.toDecimal();
 		}
@@ -342,7 +342,7 @@ try
 		{
 			installHours = 0.0;
 		}
-		try 
+		try
 		{
 			programmingHours = programmingHoursRaw.toDecimal();
 		}
@@ -402,43 +402,41 @@ try
 			primaryContactPhone = "N/A";
 		}
 		projectName = "SO - " + selectedSONumber + " " + dealName;
-
-	// One Sales Order can have several projects. The Quote's Linked_Projects field lists the
-	// projects already created for this SO (one per line). A second project gets the Room
-	// Name added; if that is blank or already used, a number (2), (3)...
-	existingLinkedProjects = ifnull(quote.get("Linked_Projects"),"").toString().trim();
-	existingProjectCount = 0;
-	if(existingLinkedProjects != "")
-	{
-		for each  linkedLine in existingLinkedProjects.toList("\n")
+		// One Sales Order can have several projects. The Quote's Linked_Projects field lists the
+		// projects already created for this SO (one per line). A second project gets the Room
+		// Name added; if that is blank or already used, a number (2), (3)...
+		existingLinkedProjects = ifnull(quote.get("Linked_Projects"),"").toString().trim();
+		existingProjectCount = 0;
+		if(existingLinkedProjects != "")
 		{
-			if(linkedLine.trim() != "")
+			for each  linkedLine in existingLinkedProjects.toList("\n")
 			{
-				existingProjectCount = existingProjectCount + 1;
+				if(linkedLine.trim() != "")
+				{
+					existingProjectCount = existingProjectCount + 1;
+				}
 			}
 		}
-	}
-	if(existingProjectCount > 0)
-	{
-		roomCandidate = "";
-		if(roomName.trim() != "")
+		if(existingProjectCount > 0)
 		{
-			roomCandidate = projectName + " - " + roomName.trim();
+			roomCandidate = "";
+			if(roomName.trim() != "")
+			{
+				roomCandidate = projectName + " - " + roomName.trim();
+			}
+			if(roomCandidate != "" && !existingLinkedProjects.toLowerCase().contains(roomCandidate.toLowerCase() + " |"))
+			{
+				projectName = roomCandidate;
+			}
+			else
+			{
+				projectName = projectName + " (" + (existingProjectCount + 1).toString() + ")";
+			}
 		}
-		if(roomCandidate != "" && !existingLinkedProjects.toLowerCase().contains(roomCandidate.toLowerCase() + " |"))
-		{
-			projectName = roomCandidate;
-		}
-		else
-		{
-			projectName = projectName + " (" + (existingProjectCount + 1).toString() + ")";
-		}
-	}
-
-	projectParams = Map();
-	projectParams.put("name",projectName);
-	// Projects custom field "SO Number" (comma-separated when a project covers several SOs).
-	projectParams.put("so_number",selectedSONumber);
+		projectParams = Map();
+		projectParams.put("name",projectName);
+		// Projects custom field "SO Number" (comma-separated when a project covers several SOs).
+		projectParams.put("so_number",selectedSONumber);
 		// Copy the full Project Template, including its task structure.
 		projectParams.put("copy_from",projectTemplateId);
 		projectParams.put("description",descriptionOfWork);
@@ -666,7 +664,6 @@ try
 		}
 	}
 	warnings = List();
-
 	// ------------------------------------------------------------
 	// LINK PROJECT <-> SALES ORDER <-> QUOTE
 	// Adds one line per project to the Books SO field "Linked Projects"
@@ -679,7 +676,6 @@ try
 		linkBooksOrgId = "787402164";
 		projectUrl = "https://projects.zoho.com/portal/tvspro#dashboard/" + projectId;
 		linkLine = projectKey.toString() + " | " + projectName + " | " + projectUrl;
-
 		// Books SO ID: quote_to_books saves the SO URL (.../salesorders/<id>) in Link_to_SO.
 		linkSoId = "";
 		linkToSoText = ifnull(quote.get("Link_to_SO"),"").toString();
@@ -702,12 +698,11 @@ try
 					linkSoId = ifnull(linkSoSearch.get("salesorders").get(0).get("salesorder_id"),"").toString();
 				}
 			}
-			catch(linkSoSearchErr)
+			catch (linkSoSearchErr)
 			{
 				linkSoId = "";
 			}
 		}
-
 		// Books SO: append this project to cf_linked_projects.
 		if(linkSoId == "")
 		{
@@ -771,7 +766,7 @@ try
 								soCfUpdated = true;
 							}
 						}
-						catch(soCfErr)
+						catch (soCfErr)
 						{
 							soCfUpdated = false;
 						}
@@ -805,12 +800,11 @@ try
 					}
 				}
 			}
-			catch(soLinkErr)
+			catch (soLinkErr)
 			{
 				warnings.add("Books SO " + selectedSONumber + " Linked Projects update failed: " + soLinkErr.toString());
 			}
 		}
-
 		// CRM Quote: append this project to Linked_Projects. Workflows are not triggered,
 		// so this edit cannot re-run "marked as won" automation on the Quote.
 		try
@@ -852,7 +846,7 @@ try
 				}
 			}
 		}
-		catch(quoteLinkErr)
+		catch (quoteLinkErr)
 		{
 			warnings.add("CRM Quote Linked Projects update failed: " + quoteLinkErr.toString());
 		}
@@ -937,7 +931,7 @@ try
 	folderKeys.add("parent_folder_id");
 	if(applyHoursOnly)
 	{
-		try 
+		try
 		{
 			v3Folders = invokeurl
 			[
@@ -945,7 +939,7 @@ try
 				type :GET
 				connection:"zohoprojects"
 			];
-			try 
+			try
 			{
 				teamFolderId = ifnull(v3Folders.get("default_project_folder_id"),"").toString();
 			}
@@ -954,7 +948,7 @@ try
 				teamFolderId = "";
 			}
 			projectFolderMap = Map();
-			try 
+			try
 			{
 				projectFolderMap = v3Folders.get("project_default_folder");
 				folderLookupError = folderLookupError + "project_default_folder keys=" + projectFolderMap.keys().toString() + " name=" + ifnull(projectFolderMap.get("name"),"").toString() + " id=" + ifnull(projectFolderMap.get("id"),"").toString() + " wd=" + ifnull(projectFolderMap.get("workdrive_folder_id"),"").toString() + " ";
@@ -962,7 +956,7 @@ try
 			catch (v3ProjectFolderDumpErr)
 			{
 			}
-			try 
+			try
 			{
 				v3DocsFolder = v3Folders.get("default_folder");
 				folderLookupError = folderLookupError + "default_folder keys=" + v3DocsFolder.keys().toString() + " name=" + ifnull(v3DocsFolder.get("name"),"").toString() + " id=" + ifnull(v3DocsFolder.get("id"),"").toString() + " wd=" + ifnull(v3DocsFolder.get("workdrive_folder_id"),"").toString() + " ";
@@ -970,7 +964,7 @@ try
 			catch (v3DefaultFolderDumpErr)
 			{
 			}
-			try 
+			try
 			{
 				workspaceLibraryId = ifnull(projectFolderMap.get("workdrive_folder_id"),"").toString();
 			}
@@ -980,7 +974,7 @@ try
 			}
 			if(workspaceLibraryId == "")
 			{
-				try 
+				try
 				{
 					workspaceLibraryId = ifnull(v3DocsFolder.get("workdrive_folder_id"),"").toString();
 				}
@@ -994,7 +988,7 @@ try
 			}
 			allNested = List();
 			nestedFolders = List();
-			try 
+			try
 			{
 				nestedFolders = projectFolderMap.get("folders");
 			}
@@ -1002,13 +996,13 @@ try
 			{
 				nestedFolders = List();
 			}
-			try 
+			try
 			{
 				for each  nestedFolder in nestedFolders
 				{
 					allNested.add(nestedFolder);
 					innerFolders = List();
-					try 
+					try
 					{
 						innerFolders = nestedFolder.get("folders");
 					}
@@ -1016,7 +1010,7 @@ try
 					{
 						innerFolders = List();
 					}
-					try 
+					try
 					{
 						for each  innerFolder in innerFolders
 						{
@@ -1032,7 +1026,7 @@ try
 			{
 			}
 			nestedFolders = List();
-			try 
+			try
 			{
 				nestedFolders = v3DocsFolder.get("folders");
 			}
@@ -1040,13 +1034,13 @@ try
 			{
 				nestedFolders = List();
 			}
-			try 
+			try
 			{
 				for each  nestedFolder in nestedFolders
 				{
 					allNested.add(nestedFolder);
 					innerFolders = List();
-					try 
+					try
 					{
 						innerFolders = nestedFolder.get("folders");
 					}
@@ -1054,7 +1048,7 @@ try
 					{
 						innerFolders = List();
 					}
-					try 
+					try
 					{
 						for each  innerFolder in innerFolders
 						{
@@ -1070,7 +1064,7 @@ try
 			{
 			}
 			nestedFolders = List();
-			try 
+			try
 			{
 				nestedFolders = v3Folders.get("folders");
 			}
@@ -1078,13 +1072,13 @@ try
 			{
 				nestedFolders = List();
 			}
-			try 
+			try
 			{
 				for each  nestedFolder in nestedFolders
 				{
 					allNested.add(nestedFolder);
 					innerFolders = List();
-					try 
+					try
 					{
 						innerFolders = nestedFolder.get("folders");
 					}
@@ -1092,7 +1086,7 @@ try
 					{
 						innerFolders = List();
 					}
-					try 
+					try
 					{
 						for each  innerFolder in innerFolders
 						{
@@ -1112,21 +1106,21 @@ try
 			attachmentsFolderId = "";
 			nameNeedle = projectName.toLowerCase();
 			folderLookupError = folderLookupError + " nested=";
-			try 
+			try
 			{
 				for each  nestedFolder in allNested
 				{
 					nestedName = "";
 					nestedId = "";
 					isFolderFlag = true;
-					try 
+					try
 					{
 						nestedName = ifnull(nestedFolder.get("name"),"").toString();
 					}
 					catch (nestedNameErr)
 					{
 					}
-					try 
+					try
 					{
 						nestedId = ifnull(nestedFolder.get("workdrive_folder_id"),"").toString();
 					}
@@ -1135,7 +1129,7 @@ try
 					}
 					if(nestedId == "")
 					{
-						try 
+						try
 						{
 							nestedId = ifnull(nestedFolder.get("id"),"").toString();
 						}
@@ -1143,7 +1137,7 @@ try
 						{
 						}
 					}
-					try 
+					try
 					{
 						isFolderFlag = nestedFolder.get("is_folder");
 					}
@@ -1212,7 +1206,7 @@ try
 						{
 							if(matchedByName == "")
 							{
-								try 
+								try
 								{
 									wdResp = invokeurl
 									[
@@ -1222,7 +1216,7 @@ try
 										connection:"zohoprojects"
 									];
 									wdChildList = List();
-									try 
+									try
 									{
 										wdChildList = wdResp.get("data");
 									}
@@ -1231,13 +1225,13 @@ try
 										wdChildList = List();
 									}
 									folderLookupError = folderLookupError + " wdfiles:" + wdListParent + "=";
-									try 
+									try
 									{
 										folderLookupError = folderLookupError + wdResp.keys().toString();
 									}
 									catch (wdChildKeysErr)
 									{
-										try 
+										try
 										{
 											folderLookupError = folderLookupError + wdResp.toString().left(180);
 										}
@@ -1246,7 +1240,7 @@ try
 											folderLookupError = folderLookupError + "empty";
 										}
 									}
-									try 
+									try
 									{
 										if(wdChildList.size() <= 0)
 										{
@@ -1262,21 +1256,21 @@ try
 										wdChildId = "";
 										wdChildType = "";
 										isFolderFlag = false;
-										try 
+										try
 										{
 											wdChildId = ifnull(wdChild.get("id"),"").toString();
 										}
 										catch (wdChildIdErr)
 										{
 										}
-										try 
+										try
 										{
 											wdChildType = ifnull(wdChild.get("type"),"").toString();
 										}
 										catch (wdChildTypeErr)
 										{
 										}
-										try 
+										try
 										{
 											attrMap = wdChild.get("attributes");
 											wdChildName = ifnull(attrMap.get("name"),"").toString();
@@ -1284,7 +1278,7 @@ try
 											{
 												wdChildName = ifnull(attrMap.get("FileName"),"").toString();
 											}
-											try 
+											try
 											{
 												isFolderFlag = attrMap.get("is_folder");
 											}
@@ -1345,7 +1339,7 @@ try
 		{
 			folderLookupError = folderLookupError + "v3 folders GET: " + v3FoldersErr.toString();
 		}
-		try 
+		try
 		{
 			v3Docs = invokeurl
 			[
@@ -1353,7 +1347,7 @@ try
 				type :GET
 				connection:"zohoprojects"
 			];
-			try 
+			try
 			{
 				folderLookupError = folderLookupError + " v3 docs keys=" + v3Docs.keys().toString();
 			}
@@ -1362,7 +1356,7 @@ try
 			}
 			if(workdriveFolderId == "")
 			{
-				try 
+				try
 				{
 					v3DocsFolder = v3Docs.get("documents");
 					folderCandidate = ifnull(v3DocsFolder.get("workdrive_folder_id"),"").toString();
@@ -1387,7 +1381,7 @@ try
 		}
 		if(workdriveFolderId == "")
 		{
-			try 
+			try
 			{
 				foldersResp = invokeurl
 				[
@@ -1395,7 +1389,7 @@ try
 					type :GET
 					connection:"zohoprojects"
 				];
-				try 
+				try
 				{
 					if(foldersResp.get("folders") != null)
 					{
@@ -1405,7 +1399,7 @@ try
 				catch (foldersKeyErr)
 				{
 				}
-				try 
+				try
 				{
 					if(folderRows.size() <= 0 && foldersResp.get("dataobj") != null)
 					{
@@ -1420,7 +1414,7 @@ try
 					if(workdriveFolderId == "")
 					{
 						folderValText = "";
-						try 
+						try
 						{
 							folderValText = ifnull(folderRow.get("res_id"),"").toString();
 						}
@@ -1430,7 +1424,7 @@ try
 						}
 						if(folderValText == "")
 						{
-							try 
+							try
 							{
 								folderValText = ifnull(folderRow.get("id"),"").toString();
 							}
@@ -1449,7 +1443,7 @@ try
 				{
 					folderLookupError = folderLookupError + " ";
 				}
-				try 
+				try
 				{
 					folderLookupError = folderLookupError + "rest folders=" + foldersResp.get("folders").size().toString();
 				}
@@ -1473,11 +1467,11 @@ try
 		}
 	}
 	// PDF uploads and task-hour updates must never fail project creation.
-	try 
+	try
 	{
 		if(priceSheetIdArg != "")
 		{
-			try 
+			try
 			{
 				argSheet = zoho.crm.getRecordById("Install_Price_Sheets",priceSheetIdArg);
 				if(argSheet != null && argSheet.get("id") != null)
@@ -1502,7 +1496,7 @@ try
 		// Prefer the price sheet linked to this Sales Quote. Fall back to the Deal related list + SQ in the name.
 		if(priceSheet.get("id") == null)
 		{
-			try 
+			try
 			{
 				lookupSheets = zoho.crm.searchRecords("Install_Price_Sheets","(Sales_Quote_Lookup:equals:" + quoteId + ")");
 				if(lookupSheets != null && lookupSheets.size() > 0 && lookupSheets.get(0) != null && lookupSheets.get(0).get("id") != null)
@@ -1512,7 +1506,7 @@ try
 					bestTimeStamp = ifnull(bestSheet.get("Modified_Time"),ifnull(bestSheet.get("Created_Time"),"")).toString().replaceAll("[^0-9]","");
 					if(bestTimeStamp != "")
 					{
-						try 
+						try
 						{
 							bestTime = bestTimeStamp.toDecimal();
 						}
@@ -1527,7 +1521,7 @@ try
 						sheetTimeStamp = ifnull(sheet.get("Modified_Time"),ifnull(sheet.get("Created_Time"),"")).toString().replaceAll("[^0-9]","");
 						if(sheetTimeStamp != "")
 						{
-							try 
+							try
 							{
 								sheetTime = sheetTimeStamp.toDecimal();
 							}
@@ -1552,7 +1546,7 @@ try
 		if(priceSheet == null || priceSheet.get("id") == null)
 		{
 			relatedSheets = List();
-			try 
+			try
 			{
 				relatedSheets = zoho.crm.getRelatedRecords("Install_Price_Sheets","Deals",dealId,1,200);
 			}
@@ -1583,7 +1577,7 @@ try
 						sheetTimeStamp = ifnull(sheet.get("Modified_Time"),ifnull(sheet.get("Created_Time"),"")).toString().replaceAll("[^0-9]","");
 						if(sheetTimeStamp != "")
 						{
-							try 
+							try
 							{
 								sheetTime = sheetTimeStamp.toDecimal();
 							}
@@ -1615,7 +1609,7 @@ try
 				nameCandidates.add("Install Price Sheet - " + token);
 				for each  candidateName in nameCandidates
 				{
-					try 
+					try
 					{
 						namedSheets = zoho.crm.searchRecords("Install_Price_Sheets","(Name:equals:" + candidateName + ")");
 						if(namedSheets != null && namedSheets.size() > 0 && namedSheets.get(0) != null && namedSheets.get(0).get("id") != null)
@@ -1638,7 +1632,7 @@ try
 		{
 			priceSheetId = priceSheet.get("id").toString();
 			priceSheetName = ifnull(priceSheet.get("Name"),"");
-			try 
+			try
 			{
 				fullSheet = zoho.crm.getRecordById("Install_Price_Sheets",priceSheetId);
 				if(fullSheet != null && fullSheet.get("id") != null)
@@ -1652,7 +1646,7 @@ try
 			}
 			if(applyHoursOnly)
 			{
-				try 
+				try
 				{
 					attachments = zoho.crm.getRelatedRecords("Attachments","Install_Price_Sheets",priceSheetId,1,200);
 					latestPdf = Map();
@@ -1668,7 +1662,7 @@ try
 								createdStamp = ifnull(attachment.get("Created_Time"),ifnull(attachment.get("Modified_Time"),"")).toString().replaceAll("[^0-9]","");
 								if(createdStamp != "")
 								{
-									try 
+									try
 									{
 										createdMillis = createdStamp.toDecimal();
 									}
@@ -1704,7 +1698,7 @@ try
 						docName = "";
 						postRow = Map();
 						legacyResponse = Map();
-						try 
+						try
 						{
 							pdfFile = invokeurl
 							[
@@ -1729,7 +1723,7 @@ try
 									connection:"zohoprojects"
 								];
 								pdfUploadError = "WorkDrive POST returned empty.";
-								try 
+								try
 								{
 									if(legacyResponse != null && legacyResponse.containsKey("error"))
 									{
@@ -1743,7 +1737,7 @@ try
 								catch (postDumpErr)
 								{
 								}
-								try 
+								try
 								{
 									wdData = List();
 									wdData = legacyResponse.get("data");
@@ -1751,7 +1745,7 @@ try
 									{
 										docName = "";
 										folderParentId = "";
-										try 
+										try
 										{
 											attrMap = wdItem.get("attributes");
 											docName = ifnull(attrMap.get("FileName"),"").toString();
@@ -1774,7 +1768,7 @@ try
 										}
 										if(docName == "")
 										{
-											try 
+											try
 											{
 												docName = ifnull(wdItem.get("name"),"").toString();
 											}
@@ -1793,7 +1787,7 @@ try
 								}
 								if(!pdfUploaded)
 								{
-									try 
+									try
 									{
 										pdfFile = invokeurl
 										[
@@ -1804,7 +1798,7 @@ try
 										pdfFile.setFileName(pdfFileName);
 										wdResp = zoho.workdrive.uploadFile(pdfFile,workdriveFolderId,encodeUrl(pdfFileName),true,"zohoprojects");
 										pdfUploadError = pdfUploadError + " workdrive task " + wdResp.toString();
-										try 
+										try
 										{
 											wdData = List();
 											wdData = wdResp.get("data");
@@ -1812,7 +1806,7 @@ try
 											{
 												docName = "";
 												folderParentId = "";
-												try 
+												try
 												{
 													attrMap = wdItem.get("attributes");
 													docName = ifnull(attrMap.get("FileName"),"").toString();
@@ -1848,7 +1842,7 @@ try
 						}
 						if(!pdfUploaded)
 						{
-							try 
+							try
 							{
 								docsGet = invokeurl
 								[
@@ -1857,14 +1851,14 @@ try
 									connection:"zohoprojects"
 								];
 								docRows = List();
-								try 
+								try
 								{
 									docRows = docsGet.get("documents");
 								}
 								catch (docsDataobjErr)
 								{
 								}
-								try 
+								try
 								{
 									if(docRows.size() <= 0)
 									{
@@ -1878,7 +1872,7 @@ try
 								for each  docRow in docRows
 								{
 									docName = "";
-									try 
+									try
 									{
 										docName = ifnull(docRow.get("res_name"),"").toString();
 									}
@@ -1887,7 +1881,7 @@ try
 									}
 									if(docName == "")
 									{
-										try 
+										try
 										{
 											docName = ifnull(docRow.get("name"),"").toString();
 										}
@@ -1897,7 +1891,7 @@ try
 									}
 									if(docName == "")
 									{
-										try 
+										try
 										{
 											attrMap = docRow.get("attributes");
 											docName = ifnull(attrMap.get("FileName"),"").toString();
@@ -1916,7 +1910,7 @@ try
 									}
 								}
 								pdfUploadError = pdfUploadError + " GET names=" + v3NameList;
-								try 
+								try
 								{
 									pdfUploadError = pdfUploadError + " keys=" + docsGet.keys().toString();
 								}
@@ -1931,7 +1925,7 @@ try
 						}
 						if(!pdfUploaded && workdriveFolderId != "" && workdriveFolderId != workspaceLibraryId)
 						{
-							try 
+							try
 							{
 								pdfFileRetry = invokeurl
 								[
@@ -1949,7 +1943,7 @@ try
 									files:pdfFileRetry
 									connection:"zohoprojects"
 								];
-								try 
+								try
 								{
 									if(retryResponse.toString() != "")
 									{
@@ -1959,7 +1953,7 @@ try
 								catch (retryDumpErr)
 								{
 								}
-								try 
+								try
 								{
 									wdData = List();
 									wdData = retryResponse.get("data");
@@ -1967,7 +1961,7 @@ try
 									{
 										docName = "";
 										folderParentId = "";
-										try 
+										try
 										{
 											attrMap = wdItem.get("attributes");
 											docName = ifnull(attrMap.get("FileName"),"").toString();
@@ -2041,12 +2035,12 @@ try
 	}
 	if(applyHoursOnly)
 	{
-		try 
+		try
 		{
 			salesOrderId = "";
 			soDigits = selectedSONumber.toString().replaceAll("[^0-9]","");
 			booksOrgId = "";
-			try 
+			try
 			{
 				orgResp = invokeurl
 				[
@@ -2076,7 +2070,7 @@ try
 				booksOrgId = "";
 			}
 			linkToSo = quote.get("Link_to_SO");
-			try 
+			try
 			{
 				if(linkToSo != null && linkToSo.get("id") != null)
 				{
@@ -2089,7 +2083,7 @@ try
 			}
 			if(booksOrgId != "" && salesOrderId != "")
 			{
-				try 
+				try
 				{
 					booksSoCheck = invokeurl
 					[
@@ -2126,7 +2120,7 @@ try
 				{
 					if(salesOrderId == "" && soNum != "")
 					{
-						try 
+						try
 						{
 							booksList = invokeurl
 							[
@@ -2147,7 +2141,7 @@ try
 			}
 			if(salesOrderId == "" && booksOrgId != "" && dealId != "")
 			{
-				try 
+				try
 				{
 					booksByDeal = invokeurl
 					[
@@ -2176,7 +2170,7 @@ try
 			}
 			if(salesOrderId == "" && booksOrgId != "" && soDigits != "")
 			{
-				try 
+				try
 				{
 					booksSearch = invokeurl
 					[
@@ -2206,7 +2200,7 @@ try
 			if(salesOrderId != "" && booksOrgId != "")
 			{
 				hasSoPdf = false;
-				try 
+				try
 				{
 					soPdf = invokeurl
 					[
@@ -2233,7 +2227,7 @@ try
 					soDocsGetRetry = Map();
 					soLegacyResponse = Map();
 					soPostRow = Map();
-					try 
+					try
 					{
 						if(workdriveFolderId == "" || workdriveFolderId == workspaceLibraryId)
 						{
@@ -2251,7 +2245,7 @@ try
 								connection:"zohoprojects"
 							];
 							soUploadError = "WorkDrive POST returned empty.";
-							try 
+							try
 							{
 								if(soLegacyResponse != null && soLegacyResponse.containsKey("error"))
 								{
@@ -2265,7 +2259,7 @@ try
 							catch (soPostDumpErr)
 							{
 							}
-							try 
+							try
 							{
 								wdData = List();
 								wdData = soLegacyResponse.get("data");
@@ -2273,7 +2267,7 @@ try
 								{
 									docName = "";
 									folderParentId = "";
-									try 
+									try
 									{
 										attrMap = wdItem.get("attributes");
 										docName = ifnull(attrMap.get("FileName"),"").toString();
@@ -2307,7 +2301,7 @@ try
 					}
 					if(!soUploaded)
 					{
-						try 
+						try
 						{
 							soDocsGet = invokeurl
 							[
@@ -2316,14 +2310,14 @@ try
 								connection:"zohoprojects"
 							];
 							docRows = List();
-							try 
+							try
 							{
 								docRows = soDocsGet.get("documents");
 							}
 							catch (soDataobjErr)
 							{
 							}
-							try 
+							try
 							{
 								if(docRows.size() <= 0)
 								{
@@ -2337,7 +2331,7 @@ try
 							for each  docRow in docRows
 							{
 								docName = "";
-								try 
+								try
 								{
 									docName = ifnull(docRow.get("res_name"),"").toString();
 								}
@@ -2346,7 +2340,7 @@ try
 								}
 								if(docName == "")
 								{
-									try 
+									try
 									{
 										docName = ifnull(docRow.get("name"),"").toString();
 									}
@@ -2356,7 +2350,7 @@ try
 								}
 								if(docName == "")
 								{
-									try 
+									try
 									{
 										attrMap = docRow.get("attributes");
 										docName = ifnull(attrMap.get("FileName"),"").toString();
@@ -2375,7 +2369,7 @@ try
 								}
 							}
 							soUploadError = soUploadError + " GET names=" + v3NameList;
-							try 
+							try
 							{
 								soUploadError = soUploadError + " keys=" + soDocsGet.keys().toString();
 							}
@@ -2390,7 +2384,7 @@ try
 					}
 					if(!soUploaded && workdriveFolderId != "" && workdriveFolderId != workspaceLibraryId)
 					{
-						try 
+						try
 						{
 							soPdfRetry = invokeurl
 							[
@@ -2408,7 +2402,7 @@ try
 								files:soPdfRetry
 								connection:"zohoprojects"
 							];
-							try 
+							try
 							{
 								if(soRetryResponse.toString() != "")
 								{
@@ -2418,7 +2412,7 @@ try
 							catch (soRetryDumpErr)
 							{
 							}
-							try 
+							try
 							{
 								wdData = List();
 								wdData = soRetryResponse.get("data");
@@ -2426,7 +2420,7 @@ try
 								{
 									docName = "";
 									folderParentId = "";
-									try 
+									try
 									{
 										attrMap = wdItem.get("attributes");
 										docName = ifnull(attrMap.get("FileName"),"").toString();
@@ -2502,7 +2496,7 @@ try
 	}
 	if(applyHoursOnly)
 	{
-		try 
+		try
 		{
 			if(priceSheet != null && priceSheet.get("id") != null)
 			{
@@ -2526,7 +2520,7 @@ try
 				for each  hourField in hourFields
 				{
 					hourValue = 0.0;
-					try 
+					try
 					{
 						hourValue = ifnull(priceSheet.get(hourField),0).toDecimal();
 					}
@@ -2558,7 +2552,7 @@ try
 				taskHours.put("Administrative||Scheduling",psHours.get("Project_Management_Hours"));
 				taskHours.put("Assembly||Programming",programmingParentHours);
 				copiedTasks = List();
-				try 
+				try
 				{
 					taskResponse = invokeurl
 					[
@@ -2625,7 +2619,7 @@ try
 							taskPayload = Map();
 							taskPayload.put("duration",durationMap);
 							taskPayload.put("hours_logged_at_last_progress",0);
-							try 
+							try
 							{
 								taskUpdateResponse = invokeurl
 								[
@@ -2676,7 +2670,7 @@ try
 							}
 						}
 					}
-					try 
+					try
 					{
 						creatorSheetId = "";
 						creatorFetchError = "";
@@ -2696,7 +2690,7 @@ try
 							creatorSearchParams.put("criteria","CRM_Install_Price_Sheet_ID == \"" + priceSheetId + "\"");
 							creatorSearchParams.put("field_config","all");
 							creatorSearchParams.put("max_records","200");
-							try 
+							try
 							{
 								creatorResp = invokeurl
 								[
@@ -2712,7 +2706,7 @@ try
 							}
 							if(creatorSheetId == "" && priceSheetName != "")
 							{
-								try 
+								try
 								{
 									searchCode = ifnull(creatorResp.get("code"),"").toString();
 									if(searchCode == "3100")
@@ -2731,7 +2725,7 @@ try
 								{
 								}
 							}
-							try 
+							try
 							{
 								if(creatorResp.get("data") != null)
 								{
@@ -2741,7 +2735,7 @@ try
 							catch (unwrapCreatorSearchErr)
 							{
 							}
-							try 
+							try
 							{
 								foundCreatorId = ifnull(creatorData.get("ID"),"").toString();
 								if(creatorData.get("Line_Item_Lookup") != null)
@@ -2755,7 +2749,7 @@ try
 							}
 							if(foundCreatorId == "")
 							{
-								try 
+								try
 								{
 									searchRow = creatorData.get(0);
 								}
@@ -2763,14 +2757,14 @@ try
 								{
 									searchRow = Map();
 								}
-								try 
+								try
 								{
 									foundCreatorId = ifnull(searchRow.get("ID"),"").toString();
 								}
 								catch (creatorRowIdErr)
 								{
 								}
-								try 
+								try
 								{
 									if(searchRow.get("Line_Item_Lookup") != null)
 									{
@@ -2787,7 +2781,7 @@ try
 							}
 							if(soldLookups.size() <= 0 && creatorSheetId != "")
 							{
-								try 
+								try
 								{
 									creatorResp = invokeurl
 									[
@@ -2796,7 +2790,7 @@ try
 										parameters:creatorGetParams
 										connection:"creator_connection"
 									];
-									try 
+									try
 									{
 										if(creatorResp.get("data") != null)
 										{
@@ -2807,7 +2801,7 @@ try
 									{
 										creatorFetchError = creatorDataErr.toString();
 									}
-									try 
+									try
 									{
 										if(creatorData.get("Line_Item_Lookup") != null)
 										{
@@ -2825,7 +2819,7 @@ try
 							}
 							if(soldLookups.size() <= 0 && creatorFetchError == "")
 							{
-								try 
+								try
 								{
 									creatorFetchError = creatorResp.toString();
 								}
@@ -2835,7 +2829,7 @@ try
 								}
 								if(creatorFetchError == "")
 								{
-									try 
+									try
 									{
 										creatorFetchError = "code=" + ifnull(creatorResp.get("code"),"").toString() + " message=" + ifnull(creatorResp.get("message"),"").toString() + " Confirm creator_connection is attached to this function.";
 									}
@@ -2880,10 +2874,10 @@ try
 								taskByRoute.put(routeName,copiedTask);
 							}
 							catalogById = Map();
-							try 
+							try
 							{
 								catalogRows = zoho.creator.getRecords("tvspro","application-by-chris","All_Line_Items","Hours >= 0",1,200,"creator_connection");
-								try 
+								try
 								{
 									if(catalogRows.get("data") != null)
 									{
@@ -2897,7 +2891,7 @@ try
 								{
 									for each  catalogRow in catalogRows
 									{
-										try 
+										try
 										{
 											catalogById.put(ifnull(catalogRow.get("ID"),"").toString(),catalogRow);
 										}
@@ -2921,7 +2915,7 @@ try
 							{
 								soldRow = soldLookup;
 								lookupId = "";
-								try 
+								try
 								{
 									lookupId = ifnull(soldLookup.get("ID"),"").toString();
 								}
@@ -2931,7 +2925,7 @@ try
 								}
 								if(lookupId != "")
 								{
-									try 
+									try
 									{
 										qtyResp = invokeurl
 										[
@@ -2941,7 +2935,7 @@ try
 											connection:"creator_connection"
 										];
 										lookupData = Map();
-										try 
+										try
 										{
 											if(qtyResp.get("data") != null)
 											{
@@ -2951,7 +2945,7 @@ try
 										catch (qtyDataErr)
 										{
 										}
-										try 
+										try
 										{
 											if(lookupData.get("ID") != null)
 											{
@@ -2967,7 +2961,7 @@ try
 									}
 								}
 								catalogRef = Map();
-								try 
+								try
 								{
 									catalogRef = soldRow.get("Install_Line_Items_Hours_Cost");
 								}
@@ -2977,7 +2971,7 @@ try
 								}
 								lineName = "";
 								catalogId = "";
-								try 
+								try
 								{
 									lineName = ifnull(catalogRef.get("Install_Line_Name"),"").toString();
 									catalogId = ifnull(catalogRef.get("ID"),"").toString();
@@ -2988,7 +2982,7 @@ try
 								if(lineName != "")
 								{
 									hoursEach = 0.0;
-									try 
+									try
 									{
 										hoursEach = ifnull(catalogRef.get("Hours"),0).toDecimal();
 									}
@@ -2997,7 +2991,7 @@ try
 										hoursEach = 0.0;
 									}
 									qtySold = 1.0;
-									try 
+									try
 									{
 										if(soldRow.get("Quantity") != null)
 										{
@@ -3015,10 +3009,10 @@ try
 										catalogRow = catalogById.get(catalogId);
 										if(catalogRow == null && catalogId != "")
 										{
-											try 
+											try
 											{
 												catalogLookup = zoho.creator.getRecords("tvspro","application-by-chris","All_Line_Items","ID == " + catalogId,1,1,"creator_connection");
-												try 
+												try
 												{
 													if(catalogLookup.get("data") != null)
 													{
@@ -3028,7 +3022,7 @@ try
 												catch (catalogUnwrapErr)
 												{
 												}
-												try 
+												try
 												{
 													if(catalogLookup.get("ID") != null)
 													{
@@ -3040,7 +3034,7 @@ try
 												}
 												if(catalogRow == null)
 												{
-													try 
+													try
 													{
 														catalogRow = catalogLookup.get(0);
 													}
@@ -3059,7 +3053,7 @@ try
 										}
 										if(catalogRow != null)
 										{
-											try 
+											try
 											{
 												category = ifnull(catalogRow.get("Task_Category"),"").toString();
 												tier = ifnull(catalogRow.get("Tier"),"").toString();
@@ -3146,7 +3140,7 @@ try
 								statusRef = Map();
 								statusRef.put("id","1684307000018866228");
 								linePayload.put("status",statusRef);
-								try 
+								try
 								{
 									lineCreate = invokeurl
 									[
