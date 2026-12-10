@@ -674,7 +674,7 @@ try
 	if(!applyHoursOnly)
 	{
 		linkBooksOrgId = "787402164";
-		projectUrl = "https://projects.zoho.com/portal/tvspro#dashboard/" + projectId;
+		projectUrl = "https://projects.zoho.com/portal/tvspro#zp/projects/" + projectId + "/dashboard";
 		linkLine = projectKey.toString() + " | " + projectName + " | " + projectUrl;
 		// Books SO ID: quote_to_books saves the SO URL (.../salesorders/<id>) in Link_to_SO.
 		linkSoId = "";
@@ -689,13 +689,20 @@ try
 			{
 				linkSoSearch = invokeurl
 				[
-					url :"https://www.zohoapis.com/books/v3/salesorders?organization_id=" + linkBooksOrgId + "&salesorder_number=" + encodeUrl(selectedSONumber) + "&filter_by=Status.All"
+					// Books ignores a salesorder_number filter, so search and require an exact SO number match.
+					url :"https://www.zohoapis.com/books/v3/salesorders?organization_id=" + linkBooksOrgId + "&search_text=" + encodeUrl(selectedSONumber) + "&filter_by=Status.All"
 					type :GET
 					connection:"books"
 				];
-				if(linkSoSearch != null && linkSoSearch.get("salesorders") != null && linkSoSearch.get("salesorders").size() > 0)
+				if(linkSoSearch != null && linkSoSearch.get("salesorders") != null)
 				{
-					linkSoId = ifnull(linkSoSearch.get("salesorders").get(0).get("salesorder_id"),"").toString();
+					for each  linkSoCandidate in linkSoSearch.get("salesorders")
+					{
+						if(linkSoId == "" && ifnull(linkSoCandidate.get("salesorder_number"),"").toString() == selectedSONumber.toString())
+						{
+							linkSoId = ifnull(linkSoCandidate.get("salesorder_id"),"").toString();
+						}
+					}
 				}
 			}
 			catch (linkSoSearchErr)
@@ -2069,17 +2076,11 @@ try
 			{
 				booksOrgId = "";
 			}
-			linkToSo = quote.get("Link_to_SO");
-			try
+			// quote_to_books saves the Books SO URL (.../salesorders/<id>) in Link_to_SO (a text field, not a lookup).
+			linkToSoUrl = ifnull(quote.get("Link_to_SO"),"").toString();
+			if(linkToSoUrl.contains("salesorders/"))
 			{
-				if(linkToSo != null && linkToSo.get("id") != null)
-				{
-					salesOrderId = linkToSo.get("id").toString();
-				}
-			}
-			catch (linkToSoErr)
-			{
-				salesOrderId = "";
+				salesOrderId = linkToSoUrl.getSuffix("salesorders/").replaceAll("[^0-9]","");
 			}
 			if(booksOrgId != "" && salesOrderId != "")
 			{
@@ -2124,13 +2125,21 @@ try
 						{
 							booksList = invokeurl
 							[
-								url :"https://www.zohoapis.com/books/v3/salesorders?organization_id=" + booksOrgId + "&salesorder_number=" + encodeUrl(soNum) + "&filter_by=Status.All"
+								// Books ignores a salesorder_number filter and returns the newest SOs, so search
+								// with search_text and accept only an exact SO number match.
+								url :"https://www.zohoapis.com/books/v3/salesorders?organization_id=" + booksOrgId + "&search_text=" + encodeUrl(soNum) + "&filter_by=Status.All"
 								type :GET
 								connection:"books"
 							];
-							if(booksList != null && booksList.get("salesorders") != null && booksList.get("salesorders").size() > 0)
+							if(booksList != null && booksList.get("salesorders") != null)
 							{
-								salesOrderId = ifnull(booksList.get("salesorders").get(0).get("salesorder_id"),"").toString();
+								for each  booksListSo in booksList.get("salesorders")
+								{
+									if(salesOrderId == "" && ifnull(booksListSo.get("salesorder_number"),"").toString() == soNum)
+									{
+										salesOrderId = ifnull(booksListSo.get("salesorder_id"),"").toString();
+									}
+								}
 							}
 						}
 						catch (booksNumErr)
