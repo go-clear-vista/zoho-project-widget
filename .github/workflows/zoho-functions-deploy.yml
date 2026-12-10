@@ -1,0 +1,116 @@
+name: Zoho functions deploy
+
+# Uploads Deluge functions from zoho/deluge/ to Zoho CRM and publishes them.
+# On a push to main, only the .dg files changed by that push are deployed.
+# Files must be listed in zoho/functions.json (repo path -> Zoho API name).
+#
+# Safety: before uploading, the live CRM code is compared with the repo's
+# previous version of the file. If they differ, the function was edited in
+# the Zoho editor since the last deploy, so it is NOT overwritten and this
+# run fails. Run "Zoho functions drift check" to save the Zoho edit into the
+# repo first, or re-run this workflow by hand with "force".
+#
+# See zoho/deploy/README.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'zoho/deluge/*.dg'
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'Space-separated repo paths to deploy (e.g. zoho/deluge/create-almo-product.dg). Blank = every file in zoho/functions.json; files already live are skipped.'
+        required: false
+      dry_run:
+        description: 'Dry run: check everything, upload nothing'
+        type: boolean
+        default: true
+      force:
+        description: 'Overwrite functions even if they were edited directly in Zoho'
+        type: boolean
+        default: false
+
+concurrency:
+  group: zoho-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to save Zoho's reformatted code back to main
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Work out what to deploy
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          INPUT_FILES: ${{ github.event.inputs.files }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+              echo "No previous commit to compare with; nothing to deploy." ; files=""
+            else
+              files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- 'zoho/deluge/*.dg' | tr '\n' ' ')
+            fi
+            base="$BEFORE"
+          else
+            if [ -n "$INPUT_FILES" ]; then
+              files="$INPUT_FILES"
+            else
+              files=$(python -c "import json;print(' '.join(json.load(open('zoho/functions.json'))['functions']))")
+            fi
+            base="HEAD"
+          fi
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "Files: ${files:-none}"
+
+      - name: Deploy to Zoho CRM
+        if: steps.plan.outputs.files != ''
+        env:
+          ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
+          ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
+          ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
+          FILES: ${{ steps.plan.outputs.files }}
+          BASE: ${{ steps.plan.outputs.base }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          FORCE: ${{ github.event.inputs.force }}
+          CHANGELOG: "GitHub ${{ github.sha }} by ${{ github.actor }}"
+        run: |
+          extra=""
+          [ "$DRY_RUN" = "true" ] && extra="$extra --dry-run"
+          [ "$FORCE" = "true" ] && extra="$extra --force"
+          # shellcheck disable=SC2086
+          python zoho/deploy/zoho_functions.py deploy $FILES --base-ref "$BASE" --changelog "${CHANGELOG:0:250}" --write-back $extra
+
+      # Zoho reformats code when it saves it. The deploy step writes Zoho's
+      # version over any file it changed; commit that so main always holds
+      # exactly what is live (otherwise the next deploy of that file would
+      # think it had been edited in Zoho). Pushes made with the workflow
+      # token don't trigger workflows, so this doesn't loop.
+      - name: Save Zoho's formatting to main
+        if: always() && steps.plan.outputs.files != ''
+        run: |
+          if git diff --quiet -- zoho/deluge; then echo "Nothing reformatted."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add zoho/deluge
+          git commit -m "Save Zoho CRM's formatting of deployed functions"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main

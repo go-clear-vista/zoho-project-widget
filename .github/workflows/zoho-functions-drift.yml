@@ -1,0 +1,74 @@
+name: Zoho functions drift check
+
+# Compares the live code of every function in zoho/functions.json with main.
+# If any were edited directly in the Zoho editor, it opens (or updates) a PR
+# on branch "zoho-drift" that copies the live code into the repo, so the edit
+# is saved and the next deploy won't undo it. Merging that PR deploys nothing
+# new: the code is already live, so the deploy workflow just reports
+# "already live".
+#
+# See zoho/deploy/README.md.
+
+on:
+  schedule:
+    - cron: '0 13 * * *'   # daily, ~6-7am Mountain
+  workflow_dispatch:
+
+concurrency:
+  group: zoho-functions
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Compare CRM with repo
+        id: check
+        env:
+          ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
+          ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
+          ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
+        run: |
+          set +e
+          python zoho/deploy/zoho_functions.py check --write-deployed --summary /tmp/summary.md
+          rc=$?
+          set -e
+          cat /tmp/summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # 0 = all match, 1 = drift found, 2 = could not check some functions
+          if [ "$rc" = "2" ]; then exit 1; fi
+
+      - name: Open or update drift PR
+        if: steps.check.outputs.rc == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B zoho-drift
+          git add zoho/deluge
+          git commit -m "Save functions edited directly in Zoho CRM" -m "$(cat /tmp/summary.md)"
+          git push --force origin zoho-drift
+          if [ -z "$(gh pr list --head zoho-drift --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base main --head zoho-drift \
+              --title "Zoho CRM functions edited outside GitHub" \
+              --body "$(printf 'These functions were changed directly in the Zoho editor, so the live code no longer matches main. This PR copies the live code into the repo. Review the diff, then merge it to keep the change (nothing is redeployed), or close it and re-run the deploy workflow with force to put the repo version back.\n\n%s' "$(cat /tmp/summary.md)")"
+          else
+            echo "Drift PR already open; branch updated."
+          fi
