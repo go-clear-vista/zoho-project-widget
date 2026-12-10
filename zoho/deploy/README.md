@@ -21,7 +21,7 @@ The API name isn't always the name in the code's first line. For example, `creat
 
 ## Safety checks
 
-- **Edits made in Zoho are never overwritten silently.** Before uploading, the live code is compared with the file as it was before your change. If they differ, someone edited the function in Zoho, so the deploy stops for that file. To fix it, run the drift check, merge its PR, put your change on top, and push again. Or, if you really want the repo version, run the deploy by hand with **force**.
+- **Edits made in Zoho are never overwritten silently.** Before uploading, the live code is compared with every version of the file ever committed. If it matches none of them, someone edited the function in Zoho, so the deploy stops for that file. (A deploy that Zoho rejected doesn't block the next one.) To fix it, run the drift check, merge its PR, put your change on top, and push again. Or, if you really want the repo version, run the deploy by hand with **force**.
 - **Running the deploy by hand** (Actions → Zoho functions deploy → Run workflow) is a **dry run by default**. Untick *Dry run* to upload. Leave *files* blank to check every mapped function; ones already live are skipped.
 - **Emergency hot-fix in Zoho:** that's fine. The next drift check opens a PR so the fix gets saved here. Merge it before your next change to that function.
 - Only whitespace differences are ignored: line endings, trailing spaces, and the space the Zoho editor adds after `try`.

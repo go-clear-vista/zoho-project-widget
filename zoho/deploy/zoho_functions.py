@@ -99,6 +99,22 @@ def git_show(ref: str, path: str):
         return None
 
 
+def committed_versions(ref: str, path: str) -> set:
+    """Normalised contents of `path` in every commit up to `ref` that touched it."""
+    try:
+        shas = subprocess.run(
+            ["git", "rev-list", ref, "--", path], cwd=REPO, capture_output=True, check=True
+        ).stdout.decode("utf-8").split()
+    except subprocess.CalledProcessError:
+        return set()
+    versions = set()
+    for sha in shas:
+        code = git_show(sha, path)
+        if code is not None:
+            versions.add(norm(code))
+    return versions
+
+
 def cmd_check(args) -> int:
     """Exit 0 = all match, 1 = some differ, 2 = errors (could not check)."""
     fmap = load_map()
@@ -154,8 +170,11 @@ def cmd_deploy(args) -> int:
                 print(f"OK   {path} -> {api}: already live, nothing to do")
                 continue
             if args.base_ref and not args.force:
-                before = git_show(args.base_ref, path)
-                if before is not None and norm(before) != live:
+                # "Edited in Zoho" = the live code matches no version of this file ever committed
+                # up to base-ref. Comparing with base-ref alone wrongly blocked every deploy after
+                # one that Zoho rejected (that commit was never live), and every manual run.
+                known = committed_versions(args.base_ref, path)
+                if known and live not in known:
                     print(
                         f"::error file={path}::{api} was edited directly in Zoho since the last deploy. "
                         "Not overwriting it. Run the 'Zoho functions drift check' workflow to save the Zoho "
