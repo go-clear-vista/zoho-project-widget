@@ -1,6 +1,7 @@
 {
   "_comment": "Repo file -> Zoho CRM function API name. Only files listed here are deployed by .github/workflows/zoho-functions-deploy.yml and checked by zoho-functions-drift.yml.",
   "functions": {
-    "zoho/deluge/create-project.dg": "create_project"
+    "zoho/deluge/create-project.dg": "create_project",
+    "zoho/deluge/backfill-linked-projects.dg": "backfill_linked_projects"
   }
 }
