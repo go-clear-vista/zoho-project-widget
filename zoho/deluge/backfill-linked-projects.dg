@@ -34,8 +34,14 @@ for each  entry in data.toList(";")
 	link = Map();
 	link.put("so",parts.get(2));
 	link.put("so_id",parts.get(3));
-	link.put("quote_id",ifnull(parts.get(4),""));
-	projectLinks.get(pid).add(link);
+	quoteIdPart = "";
+	if(parts.size() > 4)
+	{
+		quoteIdPart = parts.get(4);
+	}
+	link.put("quote_id",quoteIdPart);
+	linkList = projectLinks.get(pid);
+	linkList.add(link);
 }
 log = List();
 log.add("mode=" + mode + " projects in list=" + projectOrder.size());
@@ -47,7 +53,8 @@ for each  pid in projectOrder
 	key = projectKey.get(pid);
 	if(keyFilter != "")
 	{
-		if(!("," + keyFilter + ",").contains("," + key + ","))
+		keyFilterWrapped = "," + keyFilter + ",";
+		if(!keyFilterWrapped.contains("," + key + ","))
 		{
 			continue;
 		}
