@@ -227,7 +227,30 @@ for each  pid in projectOrder
 					}
 					else
 					{
-						log.add(key + " ERROR Books SO " + so + ": " + cfResp);
+						// The customfields endpoint rejects values of 100+ characters; update only custom_fields on the SO instead.
+						soCfMap = Map();
+						soCfMap.put("api_name","cf_linked_projects");
+						soCfMap.put("value",newVal);
+						soCfPutList = List();
+						soCfPutList.add(soCfMap);
+						soPutBody = Map();
+						soPutBody.put("custom_fields",soCfPutList);
+						soPutResp = invokeurl
+						[
+							url :"https://www.zohoapis.com/books/v3/salesorders/" + soId + "?organization_id=" + booksOrgId
+							type :PUT
+							body:soPutBody.toString()
+							headers:{"Content-Type":"application/json"}
+							connection:"books"
+						];
+						if(soPutResp != null && soPutResp.get("code") == 0)
+						{
+							log.add(key + " Books SO " + so + " updated");
+						}
+						else
+						{
+							log.add(key + " ERROR Books SO " + so + ": " + soPutResp);
+						}
 					}
 				}
 			}
