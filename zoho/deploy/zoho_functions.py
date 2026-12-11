@@ -99,6 +99,11 @@ def git_show(ref: str, path: str):
         return None
 
 
+def is_empty_stub(code: str) -> bool:
+    """Zoho's default body for a newly created function: `<type> <category>.<name>(...) { return ""; }`."""
+    return re.fullmatch(r'\s*\w+\s+[\w.]+\([^)]*\)\s*\{\s*return\s+"";?\s*\}\s*', code) is not None
+
+
 def committed_versions(ref: str, path: str) -> set:
     """Normalised contents of `path` in every commit up to `ref` that touched it."""
     try:
@@ -174,7 +179,7 @@ def cmd_deploy(args) -> int:
                 # up to base-ref. Comparing with base-ref alone wrongly blocked every deploy after
                 # one that Zoho rejected (that commit was never live), and every manual run.
                 known = committed_versions(args.base_ref, path)
-                if known and live not in known:
+                if known and live not in known and not is_empty_stub(live):
                     print(
                         f"::error file={path}::{api} was edited directly in Zoho since the last deploy. "
                         "Not overwriting it. Run the 'Zoho functions drift check' workflow to save the Zoho "
